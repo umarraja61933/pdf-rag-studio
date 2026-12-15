@@ -15,7 +15,8 @@ from langchain_core.runnables import RunnablePassthrough
 # ---------------------------------------------------------------------------
 GROQ_MODELS = [
     "llama-3.3-70b-versatile",
-    "llama-3.1-8b-instant",
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
 ]
 EMBEDDING_MODEL_ID = "sentence-transformers/all-MiniLM-L6-v2"
 
@@ -30,7 +31,7 @@ st.set_page_config(
 )
 
 # ---------------------------------------------------------------------------
-# Warm Terracotta, Cream & Soft Olive Palette (Living Room Theme)
+# Deeper Rose-Pink & Warm Off-White / Ivory Palette
 # ---------------------------------------------------------------------------
 st.markdown(
     """
@@ -46,31 +47,31 @@ st.markdown(
             100% { opacity: 1; transform: translateY(0); }
         }
 
-        @keyframes warmGlowShift {
+        @keyframes roseFlow {
             0% { background-position: 0% 50%; }
             50% { background-position: 100% 50%; }
             100% { background-position: 0% 50%; }
         }
 
-        @keyframes floatGentle {
+        @keyframes gentleFloat {
             0%, 100% { transform: translateY(0px); }
             50% { transform: translateY(-2px); }
         }
 
         .stApp {
-            background: linear-gradient(160deg, #FBF6F1 0%, #F5ECE3 55%, #F2EFE9 100%);
-            color: #2E241E;
+            background: linear-gradient(160deg, #EFEAE6 0%, #ECE5E3 55%, #E8E2E0 100%);
+            color: #231820;
         }
 
-        /* Hero Banner — Warm Terracotta, Sand & Olive Accent */
+        /* Hero Banner — Deep Rose Pink, Berry Plum & Warm Cream */
         .hero-card {
-            background: linear-gradient(125deg, #D98A6C 0%, #C47152 52%, #7D8B68 100%);
+            background: linear-gradient(125deg, #B81D63 0%, #8F246E 52%, #C93B72 100%);
             background-size: 210% 210%;
-            animation: warmGlowShift 10s ease infinite, fadeSlideUp 0.55s ease-out;
+            animation: roseFlow 9s ease infinite, fadeSlideUp 0.55s ease-out;
             border-radius: 22px;
             padding: 1.7rem 2.05rem;
-            color: #FFFDF9;
-            box-shadow: 0 12px 28px rgba(138, 86, 60, 0.16);
+            color: #F4EFEA;
+            box-shadow: 0 12px 28px rgba(143, 36, 110, 0.24);
             margin-bottom: 1.35rem;
             position: relative;
             overflow: hidden;
@@ -83,7 +84,7 @@ st.markdown(
             right: -8%;
             width: 240px;
             height: 240px;
-            background: radial-gradient(circle, rgba(255, 250, 242, 0.24) 0%, transparent 72%);
+            background: radial-gradient(circle, rgba(244, 239, 234, 0.22) 0%, transparent 72%);
             border-radius: 50%;
             pointer-events: none;
         }
@@ -93,13 +94,13 @@ st.markdown(
             font-weight: 800;
             margin: 0 0 0.35rem 0;
             letter-spacing: -0.02em;
-            color: #FFFDF9;
+            color: #F6F1EC;
         }
 
         .hero-subtitle {
             font-size: clamp(0.92rem, 1.4vw, 1.04rem);
             margin: 0;
-            color: rgba(255, 253, 249, 0.94);
+            color: rgba(246, 241, 236, 0.94);
             font-weight: 500;
         }
 
@@ -111,39 +112,39 @@ st.markdown(
         }
 
         .hero-pill {
-            background: rgba(255, 253, 249, 0.2);
+            background: rgba(246, 241, 236, 0.18);
             backdrop-filter: blur(8px);
-            border: 1px solid rgba(255, 253, 249, 0.38);
+            border: 1px solid rgba(246, 241, 236, 0.36);
             border-radius: 999px;
             padding: 0.26rem 0.85rem;
             font-size: 0.78rem;
             font-weight: 600;
-            color: #FFFDF9;
-            animation: floatGentle 4s ease-in-out infinite;
+            color: #F6F1EC;
+            animation: gentleFloat 4s ease-in-out infinite;
         }
 
-        /* Stat Metric Cards */
+        /* Stat Metric Cards — Warm Off-White / Stone Cream with Deep Rose Accent */
         .stat-box {
-            background: #FFFDF9;
-            border: 1.5px solid #EADAD0;
+            background: #F4EFEA;
+            border: 1.5px solid #D9C5CE;
             border-radius: 18px;
             padding: 1.05rem 1.2rem;
             text-align: center;
-            box-shadow: 0 6px 18px rgba(122, 87, 65, 0.06);
+            box-shadow: 0 6px 18px rgba(143, 36, 110, 0.08);
             transition: transform 0.24s ease, box-shadow 0.24s ease, border-color 0.24s ease;
             animation: fadeSlideUp 0.5s ease-out;
         }
 
         .stat-box:hover {
             transform: translateY(-4px);
-            border-color: #C8795B;
-            box-shadow: 0 12px 24px rgba(196, 113, 82, 0.14);
+            border-color: #B81D63;
+            box-shadow: 0 12px 24px rgba(184, 29, 99, 0.18);
         }
 
         .stat-number {
             font-size: 1.55rem;
             font-weight: 800;
-            background: linear-gradient(90deg, #C47152, #6B7B58);
+            background: linear-gradient(90deg, #B81D63, #7D2366);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             line-height: 1.2;
@@ -152,72 +153,72 @@ st.markdown(
         .stat-caption {
             font-size: 0.82rem;
             font-weight: 600;
-            color: #6A5B52;
+            color: #564650;
             margin-top: 0.25rem;
         }
 
         /* Sidebar Styling */
         section[data-testid="stSidebar"] {
-            background: linear-gradient(180deg, #F8EFE7 0%, #F2E7DC 58%, #ECEAE2 100%);
-            border-right: 1px solid #E5D4C7;
+            background: linear-gradient(180deg, #EAE2E0 0%, #E4DADB 58%, #DFD5D8 100%);
+            border-right: 1px solid #D4C1C8;
         }
 
         .sidebar-card {
-            background: rgba(255, 253, 249, 0.86);
-            border: 1px solid #E5D4C7;
+            background: #F3EEE9;
+            border: 1px solid #D6C3CB;
             border-radius: 16px;
             padding: 0.95rem 1rem;
             margin-bottom: 0.85rem;
-            box-shadow: 0 4px 12px rgba(122, 87, 65, 0.05);
+            box-shadow: 0 4px 12px rgba(143, 36, 110, 0.06);
         }
 
         .history-pill {
-            background: #FFFDF9;
-            border-left: 4px solid #7D8B68;
-            border-top: 1px solid #EADAD0;
-            border-right: 1px solid #EADAD0;
-            border-bottom: 1px solid #EADAD0;
+            background: #F4EFEA;
+            border-left: 4px solid #B81D63;
+            border-top: 1px solid #D9C7CF;
+            border-right: 1px solid #D9C7CF;
+            border-bottom: 1px solid #D9C7CF;
             border-radius: 10px;
             padding: 0.55rem 0.75rem;
             margin-bottom: 0.45rem;
             font-size: 0.82rem;
-            color: #362B24;
+            color: #281B23;
             transition: transform 0.2s ease, border-color 0.2s ease;
         }
 
         .history-pill:hover {
             transform: translateX(3px);
-            border-left-color: #C47152;
+            border-left-color: #7D2366;
         }
 
         /* Primary Buttons */
         div.stButton > button {
-            background: linear-gradient(90deg, #C8795B 0%, #B36447 55%, #6F7E5C 100%);
+            background: linear-gradient(90deg, #B81D63 0%, #96206A 55%, #C4346E 100%);
             background-size: 200% 200%;
-            color: #FFFDF9 !important;
+            color: #F6F1EC !important;
             font-weight: 700 !important;
             border: none !important;
             border-radius: 12px !important;
             padding: 0.62rem 1.25rem !important;
             transition: transform 0.2s ease, box-shadow 0.24s ease, background-position 0.35s ease !important;
-            box-shadow: 0 6px 16px rgba(168, 98, 70, 0.2) !important;
+            box-shadow: 0 6px 16px rgba(184, 29, 99, 0.24) !important;
         }
 
         div.stButton > button:hover {
             transform: translateY(-2px) !important;
             background-position: 100% 50% !important;
-            box-shadow: 0 10px 22px rgba(168, 98, 70, 0.28) !important;
+            box-shadow: 0 10px 22px rgba(184, 29, 99, 0.34) !important;
         }
 
         /* Source Excerpt Cards */
         .source-snippet {
-            background: linear-gradient(135deg, #FFFDF9 0%, #F7EFE7 100%);
-            border: 1px solid #E5D4C7;
+            background: linear-gradient(135deg, #F4EFEA 0%, #ECE4E2 100%);
+            border: 1px solid #D8C5CD;
             border-radius: 12px;
             padding: 0.85rem 1rem;
             margin-bottom: 0.6rem;
             font-size: 0.88rem;
-            color: #362B24;
+            color: #281B23;
         }
 
         @media (max-width: 768px) {
@@ -383,7 +384,6 @@ def _extract_key_from_mapping(mapping) -> str:
         val = mapping.get(k)
         if isinstance(val, str) and val.strip():
             return val.strip()
-    # Check nested sections if secrets are grouped (e.g. [groq] api_key = "...")
     for _, v in mapping.items():
         if hasattr(v, "get"):
             for inner_k in ("GROQ_API_KEY", "groq_api_key", "api_key", "key"):
@@ -451,7 +451,6 @@ Answer:"""
         except Exception as err:
             last_error = err
             err_msg = str(err).lower()
-            # If authentication or quota issue occurs, stop retrying models
             if any(token in err_msg for token in ("401", "invalid api key", "unauthorized", "429", "rate limit", "quota")):
                 raise err
 
