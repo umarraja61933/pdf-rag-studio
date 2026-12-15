@@ -1,4 +1,5 @@
 import os
+import io
 import tempfile
 import streamlit as st
 from pypdf import PdfReader
@@ -7,128 +8,242 @@ from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_community.vectorstores import FAISS
 from langchain_groq import ChatGroq
 from langchain_core.prompts import ChatPromptTemplate
-from langchain_core.runnables import RunnablePassthrough
 from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnablePassthrough
+
+# ---------------------------------------------------------------------------
+# Backend Model Configuration (Hidden from UI)
+# ---------------------------------------------------------------------------
+DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile"
+FALLBACK_GROQ_MODEL = "llama-3.1-8b-instant"
+EMBEDDING_MODEL_ID = "sentence-transformers/all-MiniLM-L6-v2"
 
 # ---------------------------------------------------------------------------
 # Page Configuration
 # ---------------------------------------------------------------------------
 st.set_page_config(
-    page_title="PDF RAG Studio | Groq + FAISS",
-    page_icon="⚡",
+    page_title="PDF RAG Studio — Smart Document Assistant",
+    page_icon="✨",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 # ---------------------------------------------------------------------------
-# Custom Vibrant CSS & Smooth Animations
+# Custom Vibrant, Animated & Responsive CSS
 # ---------------------------------------------------------------------------
 st.markdown(
     """
     <style>
-        @keyframes fadeSlideUp {
-            from {
-                opacity: 0;
-                transform: translateY(14px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+        html, body, [class*="css"] {
+            font-family: 'Plus Jakarta Sans', sans-serif;
         }
 
-        @keyframes pulseGlow {
-            0%, 100% {
-                box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.35);
-            }
-            50% {
-                box-shadow: 0 0 22px 4px rgba(236, 72, 153, 0.30);
-            }
+        @keyframes fadeSlideUp {
+            0% { opacity: 0; transform: translateY(16px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes gradientFlow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        @keyframes shimmerBorder {
+            0% { box-shadow: 0 8px 28px rgba(226, 47, 128, 0.16); }
+            50% { box-shadow: 0 12px 34px rgba(129, 64, 220, 0.24); }
+            100% { box-shadow: 0 8px 28px rgba(226, 47, 128, 0.16); }
+        }
+
+        @keyframes pulseBadge {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.03); }
         }
 
         .stApp {
-            background: radial-gradient(circle at top left, rgba(99, 102, 241, 0.10), transparent 40%),
-                        radial-gradient(circle at top right, rgba(236, 72, 153, 0.10), transparent 40%),
-                        radial-gradient(circle at bottom center, rgba(6, 182, 212, 0.08), transparent 45%);
+            background: radial-gradient(circle at 10% 10%, #fff4fa 0%, #f6f0ff 48%, #fffaf2 100%);
+            color: #191524;
         }
 
-        .hero-banner {
-            background: linear-gradient(125deg, #4f46e5 0%, #9333ea 50%, #ec4899 100%);
-            padding: 1.75rem 2rem;
-            border-radius: 20px;
+        /* Hero Banner */
+        .hero-card {
+            background: linear-gradient(125deg, #E22F80 0%, #8140DC 52%, #FF9E20 100%);
+            background-size: 220% 220%;
+            animation: gradientFlow 8s ease infinite, fadeSlideUp 0.6s ease-out;
+            border-radius: 22px;
+            padding: 1.75rem 2.1rem;
             color: #ffffff;
-            margin-bottom: 1.5rem;
-            animation: fadeSlideUp 0.65s ease-out, pulseGlow 4s infinite ease-in-out;
-            box-shadow: 0 12px 30px rgba(79, 70, 229, 0.22);
+            box-shadow: 0 14px 34px rgba(129, 64, 220, 0.24);
+            margin-bottom: 1.4rem;
+            position: relative;
+            overflow: hidden;
         }
 
-        .hero-banner h1 {
-            margin: 0 0 0.4rem 0;
-            font-size: clamp(1.6rem, 3vw, 2.4rem);
+        .hero-card::after {
+            content: "";
+            position: absolute;
+            top: -40%;
+            right: -10%;
+            width: 260px;
+            height: 260px;
+            background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, transparent 70%);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        .hero-title {
+            font-size: clamp(1.55rem, 3vw, 2.35rem);
             font-weight: 800;
+            margin: 0 0 0.35rem 0;
             letter-spacing: -0.02em;
             color: #ffffff;
         }
 
-        .hero-banner p {
+        .hero-subtitle {
+            font-size: clamp(0.92rem, 1.4vw, 1.06rem);
             margin: 0;
-            font-size: clamp(0.95rem, 1.5vw, 1.1rem);
-            opacity: 0.95;
+            color: rgba(255, 255, 255, 0.94);
+            font-weight: 500;
         }
 
-        .metric-card {
-            background: linear-gradient(135deg, rgba(99, 102, 241, 0.12), rgba(6, 182, 212, 0.12));
-            border: 1px solid rgba(99, 102, 241, 0.28);
-            border-radius: 16px;
-            padding: 1rem 1.2rem;
+        .pill-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 0.9rem;
+        }
+
+        .hero-pill {
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.36);
+            border-radius: 999px;
+            padding: 0.28rem 0.85rem;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #ffffff;
+            animation: pulseBadge 3.8s ease-in-out infinite;
+        }
+
+        /* Section Cards */
+        .glass-section {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(10px);
+            border: 1.5px solid #efe3fc;
+            border-radius: 20px;
+            padding: 1.35rem 1.5rem;
+            margin-bottom: 1.2rem;
+            animation: fadeSlideUp 0.55s ease-out, shimmerBorder 6s ease-in-out infinite;
+        }
+
+        /* Stat Metric Cards */
+        .stat-box {
+            background: #ffffff;
+            border: 1.5px solid #eddff9;
+            border-radius: 18px;
+            padding: 1.05rem 1.2rem;
             text-align: center;
-            transition: transform 0.25s ease, box-shadow 0.25s ease;
-            animation: fadeSlideUp 0.6s ease-out;
+            box-shadow: 0 6px 20px rgba(129, 64, 220, 0.07);
+            transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+            animation: fadeSlideUp 0.5s ease-out;
         }
 
-        .metric-card:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 10px 24px rgba(99, 102, 241, 0.18);
+        .stat-box:hover {
+            transform: translateY(-5px) scale(1.015);
+            border-color: #E22F80;
+            box-shadow: 0 14px 26px rgba(226, 47, 128, 0.16);
         }
 
-        .metric-value {
-            font-size: 1.5rem;
+        .stat-number {
+            font-size: 1.55rem;
             font-weight: 800;
-            background: linear-gradient(90deg, #6366f1, #ec4899);
+            background: linear-gradient(90deg, #E22F80, #8140DC, #FF9E20);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
+            line-height: 1.2;
         }
 
-        .metric-label {
-            font-size: 0.85rem;
-            opacity: 0.85;
-            margin-top: 0.2rem;
+        .stat-caption {
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: #5b516e;
+            margin-top: 0.25rem;
         }
 
-        .stButton > button {
-            background: linear-gradient(90deg, #6366f1 0%, #ec4899 100%) !important;
+        /* Sidebar Styling */
+        section[data-testid="stSidebar"] {
+            background: linear-gradient(180deg, #fff5fa 0%, #f3ecff 55%, #fff7eb 100%);
+            border-right: 1px solid #ead7fc;
+        }
+
+        .sidebar-card {
+            background: rgba(255, 255, 255, 0.88);
+            border: 1px solid #e6d4fa;
+            border-radius: 16px;
+            padding: 0.95rem 1rem;
+            margin-bottom: 0.85rem;
+            box-shadow: 0 4px 14px rgba(129, 64, 220, 0.06);
+        }
+
+        .history-pill {
+            background: #ffffff;
+            border-left: 4px solid #8140DC;
+            border-top: 1px solid #eee2fb;
+            border-right: 1px solid #eee2fb;
+            border-bottom: 1px solid #eee2fb;
+            border-radius: 10px;
+            padding: 0.55rem 0.75rem;
+            margin-bottom: 0.45rem;
+            font-size: 0.82rem;
+            color: #2c243b;
+            transition: transform 0.2s ease, border-color 0.2s ease;
+        }
+
+        .history-pill:hover {
+            transform: translateX(3px);
+            border-left-color: #E22F80;
+        }
+
+        /* Primary Vibrant Buttons */
+        div.stButton > button {
+            background: linear-gradient(90deg, #E22F80, #8140DC, #FF9E20);
+            background-size: 200% 200%;
             color: #ffffff !important;
+            font-weight: 700 !important;
             border: none !important;
             border-radius: 12px !important;
-            font-weight: 600 !important;
-            padding: 0.6rem 1.2rem !important;
-            transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+            padding: 0.62rem 1.25rem !important;
+            transition: all 0.25s ease !important;
+            box-shadow: 0 6px 18px rgba(129, 64, 220, 0.24) !important;
         }
 
-        .stButton > button:hover {
-            transform: translateY(-2px) scale(1.01) !important;
-            box-shadow: 0 8px 20px rgba(236, 72, 153, 0.35) !important;
+        div.stButton > button:hover {
+            transform: translateY(-2px) scale(1.015) !important;
+            background-position: 100% 50% !important;
+            box-shadow: 0 10px 24px rgba(226, 47, 128, 0.34) !important;
         }
 
-        [data-testid="stChatMessage"] {
-            border-radius: 16px;
-            animation: fadeSlideUp 0.35s ease-out;
+        /* Chunk Source Cards */
+        .source-snippet {
+            background: linear-gradient(135deg, #fff8fc 0%, #f7f2ff 100%);
+            border: 1px solid #e6d4fa;
+            border-radius: 12px;
+            padding: 0.85rem 1rem;
+            margin-bottom: 0.6rem;
+            font-size: 0.88rem;
+            color: #282038;
         }
 
+        /* Responsive Tweaks */
         @media (max-width: 768px) {
-            .hero-banner {
-                padding: 1.25rem;
+            .hero-card {
+                padding: 1.25rem 1.2rem;
                 border-radius: 16px;
+            }
+            .stat-box {
+                margin-bottom: 0.55rem;
             }
         }
     </style>
@@ -137,308 +252,168 @@ st.markdown(
 )
 
 # ---------------------------------------------------------------------------
-# Session State Initialization
+# Session State Setup
 # ---------------------------------------------------------------------------
 if "vectorstore" not in st.session_state:
     st.session_state.vectorstore = None
+if "doc_stats" not in st.session_state:
+    st.session_state.doc_stats = {"files": 0, "pages": 0, "chunks": 0, "names": []}
 if "messages" not in st.session_state:
     st.session_state.messages = []
-if "doc_stats" not in st.session_state:
-    st.session_state.doc_stats = {"pages": 0, "chunks": 0, "files": []}
-if "processed_signature" not in st.session_state:
-    st.session_state.processed_signature = None
+if "default_key_failed" not in st.session_state:
+    st.session_state.default_key_failed = False
 
 
 # ---------------------------------------------------------------------------
-# Cached Embedding Model (Open-Source HuggingFace Embeddings)
+# Cached Open-Source Embedding Loader
 # ---------------------------------------------------------------------------
-@st.cache_resource(show_spinner="Loading open-source embedding model...")
-def load_embeddings(model_name: str = "sentence-transformers/all-MiniLM-L6-v2"):
-    return HuggingFaceEmbeddings(model_name=model_name)
+@st.cache_resource(show_spinner="Initializing open-source embedding engine...")
+def get_embedder():
+    return HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL_ID)
 
 
 # ---------------------------------------------------------------------------
-# Helper Functions: PDF Extraction, Chunking, Embeddings & FAISS Vector DB
+# Multi-Method PDF Text Extraction (Handles Standard + Complex PDFs)
 # ---------------------------------------------------------------------------
-def extract_text_from_pdfs(uploaded_files):
-    extracted_docs = []
+def extract_single_pdf(uploaded_file) -> tuple[list[dict], int, bool]:
+    file_bytes = uploaded_file.getvalue()
+    pages_data = []
     total_pages = 0
-    file_names = []
+    is_encrypted = False
 
-    for file in uploaded_files:
-        file_names.append(file.name)
-        with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp_file:
-            tmp_file.write(file.getbuffer())
-            tmp_path = tmp_file.name
+    # Method 1: pypdf extraction
+    try:
+        reader = PdfReader(io.BytesIO(file_bytes))
+        if reader.is_encrypted:
+            try:
+                reader.decrypt("")
+            except Exception:
+                is_encrypted = True
+                return [], len(reader.pages), True
 
+        total_pages = len(reader.pages)
+        for idx, page in enumerate(reader.pages):
+            raw_text = page.extract_text() or ""
+            cleaned = " ".join(raw_text.split())
+            if cleaned:
+                pages_data.append(
+                    {"source": uploaded_file.name, "page": idx + 1, "text": cleaned}
+                )
+    except Exception:
+        pass
+
+    # Method 2: pdfplumber fallback if pypdf extracted zero text
+    if not pages_data:
         try:
-            reader = PdfReader(tmp_path)
-            total_pages += len(reader.pages)
-            for page_idx, page in enumerate(reader.pages, start=1):
-                text = page.extract_text() or ""
-                if text.strip():
-                    extracted_docs.append(
-                        {
-                            "text": text,
-                            "metadata": {"source": file.name, "page": page_idx},
-                        }
+            import pdfplumber
+
+            with pdfplumber.open(io.BytesIO(file_bytes)) as pdf:
+                total_pages = max(total_pages, len(pdf.pages))
+                for idx, page in enumerate(pdf.pages):
+                    raw_text = page.extract_text() or ""
+                    cleaned = " ".join(raw_text.split())
+                    if cleaned:
+                        pages_data.append(
+                            {"source": uploaded_file.name, "page": idx + 1, "text": cleaned}
+                        )
+        except Exception:
+            pass
+
+    # Method 3: OCR fallback for scanned / image-only PDFs (if pytesseract + pypdfium2 exist)
+    if not pages_data:
+        try:
+            import pypdfium2 as pdfium
+            import pytesseract
+
+            pdf_doc = pdfium.PdfDocument(file_bytes)
+            total_pages = max(total_pages, len(pdf_doc))
+            for idx in range(len(pdf_doc)):
+                page = pdf_doc[idx]
+                bitmap = page.render(scale=2.0)
+                pil_image = bitmap.to_pil()
+                ocr_text = pytesseract.image_to_string(pil_image) or ""
+                cleaned = " ".join(ocr_text.split())
+                if cleaned:
+                    pages_data.append(
+                        {"source": uploaded_file.name, "page": idx + 1, "text": cleaned}
                     )
-        finally:
-            if os.path.exists(tmp_path):
-                os.remove(tmp_path)
+        except Exception:
+            pass
 
-    return extracted_docs, total_pages, file_names
+    return pages_data, total_pages, is_encrypted
 
 
-def build_faiss_index(extracted_docs, chunk_size: int, chunk_overlap: int, embeddings):
+def build_faiss_from_pdfs(uploaded_files, chunk_size: int = 900, chunk_overlap: int = 150):
+    all_pages = []
+    total_pages_count = 0
+    encrypted_files = []
+    empty_files = []
+
+    for pdf_file in uploaded_files:
+        pages_data, page_count, is_encrypted = extract_single_pdf(pdf_file)
+        total_pages_count += page_count
+        if is_encrypted:
+            encrypted_files.append(pdf_file.name)
+        elif not pages_data:
+            empty_files.append(pdf_file.name)
+        else:
+            all_pages.extend(pages_data)
+
+    if not all_pages:
+        return None, 0, total_pages_count, encrypted_files, empty_files
+
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap,
-        length_function=len,
         separators=["\n\n", "\n", ". ", " ", ""],
     )
 
     texts = []
     metadatas = []
-
-    for item in extracted_docs:
+    for item in all_pages:
         chunks = splitter.split_text(item["text"])
-        for chunk in chunks:
+        for idx, chunk in enumerate(chunks):
             texts.append(chunk)
-            metadatas.append(item["metadata"])
+            metadatas.append(
+                {
+                    "source": item["source"],
+                    "page": item["page"],
+                    "chunk": idx + 1,
+                }
+            )
 
     if not texts:
-        return None, 0
+        return None, 0, total_pages_count, encrypted_files, empty_files
 
-    vectorstore = FAISS.from_texts(texts=texts, embedding=embeddings, metadatas=metadatas)
-    return vectorstore, len(texts)
+    embedder = get_embedder()
+    vectorstore = FAISS.from_texts(texts=texts, embedding=embedder, metadatas=metadatas)
+    return vectorstore, len(texts), total_pages_count, encrypted_files, empty_files
 
 
-def resolve_groq_api_key(user_api_key: str) -> str:
-    """Use user-provided key if given; otherwise fallback to preapplied secrets/env."""
-    if user_api_key and user_api_key.strip():
-        return user_api_key.strip()
-
+# ---------------------------------------------------------------------------
+# Internal API Key Resolver (Never Displays Owner's Secret Key)
+# ---------------------------------------------------------------------------
+def get_owner_secret_key() -> str:
     try:
         if "GROQ_API_KEY" in st.secrets and st.secrets["GROQ_API_KEY"]:
             return str(st.secrets["GROQ_API_KEY"]).strip()
     except Exception:
         pass
-
-    env_key = os.environ.get("GROQ_API_KEY", "").strip()
-    return env_key
+    return os.environ.get("GROQ_API_KEY", "").strip()
 
 
-def format_docs(docs):
-    formatted = []
-    for d in docs:
-        src = d.metadata.get("source", "Document")
-        pg = d.metadata.get("page", "?")
-        formatted.append(f"[Source: {src} | Page {pg}]\n{d.page_content}")
-    return "\n\n---\n\n".join(formatted)
-
-
-# ---------------------------------------------------------------------------
-# Sidebar Configuration (Model Name, API Key Fallback, Chunk Settings)
-# ---------------------------------------------------------------------------
-with st.sidebar:
-    st.markdown("## ⚙️ RAG Configuration")
-    st.caption("Customize your Groq open-source model, API key, and chunking settings.")
-
-    st.markdown("### 🤖 Groq Open-Source Model")
-    recommended_models = [
-        "openai/gpt-oss-120b",
-        "openai/gpt-oss-20b",
-        "qwen/qwen3.8-27b",
-        "meta-llama/llama-4-scout-17b-16e-instruct",
+def generate_rag_response(question: str, retriever, api_key: str) -> tuple[str, list]:
+    retrieved_docs = retriever.invoke(question)
+    context_blocks = [
+        f"[{doc.metadata.get('source', 'PDF')} · Page {doc.metadata.get('page', '?')}]\n{doc.page_content}"
+        for doc in retrieved_docs
     ]
-    selected_preset = st.selectbox(
-        "Quick-select open-source model",
-        options=recommended_models,
-        index=0,
-    )
-    custom_model_name = st.text_input(
-        "Model Name (editable / custom)",
-        value=selected_preset,
-        help="Enter any active Groq open-source model ID (e.g., openai/gpt-oss-120b or openai/gpt-oss-20b).",
-    ).strip()
-    active_model = custom_model_name if custom_model_name else selected_preset
+    context_text = "\n\n---\n\n".join(context_blocks)
 
-    st.markdown("### 🔑 Groq API Key")
-    preapplied_available = False
-    try:
-        preapplied_available = bool(st.secrets.get("GROQ_API_KEY")) or bool(
-            os.environ.get("GROQ_API_KEY")
-        )
-    except Exception:
-        preapplied_available = bool(os.environ.get("GROQ_API_KEY"))
-
-    if preapplied_available:
-        st.success("Preapplied Groq API key detected. Enter your own below if needed.")
-    else:
-        st.info("No preapplied key found. Please enter your Groq API key below.")
-
-    user_groq_key = st.text_input(
-        "Custom Groq API Key (overrides preapplied key)",
-        type="password",
-        placeholder="gsk_...",
-        help="Leave blank to use the preapplied API key; paste your own key if the default key fails or hits limits.",
-    )
-
-    with st.expander("✂️ Chunking & Retrieval Settings", expanded=False):
-        chunk_size = st.slider("Chunk Size (characters)", 300, 2500, 1000, step=100)
-        chunk_overlap = st.slider("Chunk Overlap (characters)", 0, 500, 150, step=25)
-        top_k = st.slider("Retrieved Chunks (Top-K)", 2, 10, 4)
-
-    if st.button("🗑️ Clear Chat & Reset Index", use_container_width=True):
-        st.session_state.messages = []
-        st.session_state.vectorstore = None
-        st.session_state.doc_stats = {"pages": 0, "chunks": 0, "files": []}
-        st.session_state.processed_signature = None
-        st.rerun()
-
-# ---------------------------------------------------------------------------
-# Main Header & Overview
-# ---------------------------------------------------------------------------
-st.markdown(
-    """
-    <div class="hero-banner">
-        <h1>⚡ PDF RAG Studio</h1>
-        <p>Upload PDFs • Extract & Chunk Text • Embed with HuggingFace • Store in FAISS • Chat via Groq Open-Source LLMs</p>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-# ---------------------------------------------------------------------------
-# PDF Upload & Indexing Section
-# ---------------------------------------------------------------------------
-st.markdown("### 📄 1. Upload & Index Your PDF Documents")
-uploaded_files = st.file_uploader(
-    "Choose one or more PDF files",
-    type=["pdf"],
-    accept_multiple_files=True,
-    help="Upload PDFs to extract text, split into chunks, generate embeddings, and index in FAISS.",
-)
-
-if uploaded_files:
-    current_signature = tuple(
-        (f.name, f.size, chunk_size, chunk_overlap) for f in uploaded_files
-    )
-
-    process_clicked = st.button("🚀 Process PDFs & Build FAISS Vector DB", use_container_width=False)
-
-    if process_clicked or st.session_state.processed_signature != current_signature:
-        with st.spinner("Extracting text, creating chunks, computing embeddings, and building FAISS index..."):
-            extracted_docs, total_pages, file_names = extract_text_from_pdfs(uploaded_files)
-            if not extracted_docs:
-                st.error("No extractable text was found in the uploaded PDF(s). Try text-based PDFs.")
-            else:
-                embeddings = load_embeddings()
-                vectorstore, num_chunks = build_faiss_index(
-                    extracted_docs=extracted_docs,
-                    chunk_size=chunk_size,
-                    chunk_overlap=chunk_overlap,
-                    embeddings=embeddings,
-                )
-                if vectorstore is not None:
-                    st.session_state.vectorstore = vectorstore
-                    st.session_state.doc_stats = {
-                        "pages": total_pages,
-                        "chunks": num_chunks,
-                        "files": file_names,
-                    }
-                    st.session_state.processed_signature = current_signature
-                    st.success(
-                        f"Indexed **{len(file_names)}** PDF(s) into **{num_chunks}** FAISS vector chunks!"
-                    )
-
-# Stats Row
-col1, col2, col3 = st.columns(3)
-with col1:
-    st.markdown(
-        f"""
-        <div class="metric-card">
-            <div class="metric-value">{st.session_state.doc_stats["pages"]}</div>
-            <div class="metric-label">Total Pages Extracted</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-with col2:
-    st.markdown(
-        f"""
-        <div class="metric-card">
-            <div class="metric-value">{st.session_state.doc_stats["chunks"]}</div>
-            <div class="metric-label">FAISS Vector Chunks</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-with col3:
-    st.markdown(
-        f"""
-        <div class="metric-card">
-            <div class="metric-value">{active_model.split("/")[-1][:18]}</div>
-            <div class="metric-label">Active Groq Model</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-st.divider()
-
-# ---------------------------------------------------------------------------
-# Chat Interface Section
-# ---------------------------------------------------------------------------
-st.markdown("### 💬 2. Ask Questions About Your PDFs")
-
-for msg in st.session_state.messages:
-    with st.chat_message(msg["role"]):
-        st.markdown(msg["content"])
-        if msg.get("sources"):
-            with st.expander("📚 View Retrieved Context Chunks"):
-                for idx, src_text in enumerate(msg["sources"], start=1):
-                    st.markdown(f"**Chunk {idx}:**\n\n{src_text}")
-
-prompt = st.chat_input("Ask anything from your uploaded PDFs...")
-
-if prompt:
-    st.session_state.messages.append({"role": "user", "content": prompt})
-    with st.chat_message("user"):
-        st.markdown(prompt)
-
-    api_key_to_use = resolve_groq_api_key(user_groq_key)
-
-    if not api_key_to_use:
-        err_msg = "⚠️ Please provide a **Groq API Key** in the sidebar (or configure `GROQ_API_KEY` in Streamlit Secrets)."
-        with st.chat_message("assistant"):
-            st.error(err_msg)
-        st.session_state.messages.append({"role": "assistant", "content": err_msg})
-    elif st.session_state.vectorstore is None:
-        warn_msg = "📄 Please upload at least one **PDF document** above so I can build the FAISS index and answer your question."
-        with st.chat_message("assistant"):
-            st.warning(warn_msg)
-        st.session_state.messages.append({"role": "assistant", "content": warn_msg})
-    else:
-        with st.chat_message("assistant"):
-            with st.spinner(f"Retrieving context & generating response with `{active_model}`..."):
-                try:
-                    retriever = st.session_state.vectorstore.as_retriever(
-                        search_kwargs={"k": top_k}
-                    )
-                    retrieved_docs = retriever.invoke(prompt)
-
-                    llm = ChatGroq(
-                        api_key=api_key_to_use,
-                        model=active_model,
-                        temperature=0.2,
-                    )
-
-                    rag_prompt = ChatPromptTemplate.from_template(
-                        """You are a helpful, accurate AI assistant answering questions using ONLY the provided PDF context.
-If the answer cannot be found in the context, clearly state that the document does not contain that information.
-Cite the source file and page number when helpful.
+    prompt = ChatPromptTemplate.from_template(
+        """You are an intelligent, helpful document assistant. Answer the user's question accurately using ONLY the provided PDF excerpts.
+If the answer is not present in the document context, politely explain that the uploaded PDF does not mention it.
+Mention the file name or page number when useful.
 
 Context:
 {context}
@@ -447,41 +422,247 @@ Question:
 {question}
 
 Answer:"""
+    )
+
+    for model_id in (DEFAULT_GROQ_MODEL, FALLBACK_GROQ_MODEL):
+        try:
+            llm = ChatGroq(api_key=api_key, model=model_id, temperature=0.2)
+            chain = (
+                {"context": lambda _: context_text, "question": RunnablePassthrough()}
+                | prompt
+                | llm
+                | StrOutputParser()
+            )
+            answer = chain.invoke(question)
+            return answer, retrieved_docs
+        except Exception as err:
+            last_error = err
+            if "model" not in str(err).lower() and model_id == DEFAULT_GROQ_MODEL:
+                # If it's an auth/rate-limit error, don't mask it with model fallback
+                raise err
+    raise last_error
+
+
+# ---------------------------------------------------------------------------
+# Clean Sidebar (No Model Names, No Exposed Keys)
+# ---------------------------------------------------------------------------
+with st.sidebar:
+    st.markdown("### ✨ Workspace")
+    st.caption("Seamless PDF Q&A experience")
+
+    # Optional User API Key Fallback (only for shared users if default quota runs out)
+    st.markdown('<div class="sidebar-card">', unsafe_allow_html=True)
+    st.markdown("**🔑 API Access (Optional)**")
+    st.caption(
+        "Built-in service is active automatically. If the shared limit is reached, "
+        "paste your own Groq API key below to continue uninterrupted."
+    )
+    user_custom_key = st.text_input(
+        "Your Groq API Key",
+        type="password",
+        placeholder="gsk_...",
+        label_visibility="collapsed",
+        help="Optional: Enter your personal Groq API key only if the default service is unavailable.",
+    ).strip()
+
+    if st.session_state.default_key_failed and not user_custom_key:
+        st.warning("Default API limit reached. Please enter your own Groq API key above to continue.")
+    elif user_custom_key:
+        st.success("Using your personal API key.")
+    st.markdown("</div>", unsafe_allow_html=True)
+
+    # Past Chat History Panel
+    st.markdown("### 💬 Past Chat History")
+    user_questions = [m["content"] for m in st.session_state.messages if m["role"] == "user"]
+    if user_questions:
+        for idx, q_text in enumerate(reversed(user_questions[-10:]), start=1):
+            short_q = q_text if len(q_text) <= 58 else q_text[:55] + "..."
+            st.markdown(f'<div class="history-pill">🗨️ {short_q}</div>', unsafe_allow_html=True)
+    else:
+        st.caption("Your recent questions will appear here once you start chatting.")
+
+    st.markdown("---")
+    if st.button("🗑️ Clear Chat & Reset PDF", use_container_width=True):
+        st.session_state.vectorstore = None
+        st.session_state.doc_stats = {"files": 0, "pages": 0, "chunks": 0, "names": []}
+        st.session_state.messages = []
+        st.session_state.default_key_failed = False
+        st.rerun()
+
+# Determine active API key silently
+owner_key = get_owner_secret_key()
+active_api_key = user_custom_key if user_custom_key else owner_key
+
+# ---------------------------------------------------------------------------
+# Hero Header
+# ---------------------------------------------------------------------------
+st.markdown(
+    """
+    <div class="hero-card">
+        <div class="hero-title">⚡ PDF RAG Studio</div>
+        <div class="hero-subtitle">
+            Upload your PDF documents, index them instantly into a vector knowledge base, and ask natural-language questions.
+        </div>
+        <div class="pill-row">
+            <span class="hero-pill">📄 Smart PDF Extraction</span>
+            <span class="hero-pill">🧠 Semantic Vector Search</span>
+            <span class="hero-pill">⚡ Instant Answers</span>
+            <span class="hero-pill">💬 Session Chat Memory</span>
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+# ---------------------------------------------------------------------------
+# Step 1: Upload & Index PDFs
+# ---------------------------------------------------------------------------
+st.markdown("#### 1. Upload & Index Your PDF Documents")
+uploaded_files = st.file_uploader(
+    "Choose one or more PDF files",
+    type=["pdf"],
+    accept_multiple_files=True,
+)
+
+if uploaded_files:
+    if st.button("🚀 Process PDFs & Build Vector Index"):
+        with st.spinner("Extracting text, creating semantic chunks, and indexing..."):
+            vs, chunk_count, page_count, encrypted_list, empty_list = build_faiss_from_pdfs(
+                uploaded_files
+            )
+            if encrypted_list:
+                st.error(
+                    f"Password-protected PDF(s) skipped: **{', '.join(encrypted_list)}**. "
+                    "Please upload an unlocked PDF."
+                )
+            if vs is None:
+                st.error(
+                    "No readable text could be extracted from the uploaded PDF(s). "
+                    "If this is a scanned image PDF (e.g., mobile camera scan), please convert it using OCR or upload a selectable-text PDF."
+                )
+            else:
+                st.session_state.vectorstore = vs
+                st.session_state.doc_stats = {
+                    "files": len(uploaded_files) - len(encrypted_list) - len(empty_list),
+                    "pages": page_count,
+                    "chunks": chunk_count,
+                    "names": [f.name for f in uploaded_files],
+                }
+                if empty_list:
+                    st.warning(
+                        f"Indexed readable files, but skipped image-only PDF(s): **{', '.join(empty_list)}**."
+                    )
+                else:
+                    st.success(
+                        f"Successfully indexed **{page_count} pages** into **{chunk_count} semantic chunks**!"
                     )
 
-                    chain = (
-                        {
-                            "context": lambda _: format_docs(retrieved_docs),
-                            "question": RunnablePassthrough(),
-                        }
-                        | rag_prompt
-                        | llm
-                        | StrOutputParser()
+# ---------------------------------------------------------------------------
+# Responsive Metrics Row
+# ---------------------------------------------------------------------------
+stats = st.session_state.doc_stats
+c1, c2, c3 = st.columns(3)
+with c1:
+    st.markdown(
+        f"""
+        <div class="stat-box">
+            <div class="stat-number">{stats["files"]}</div>
+            <div class="stat-caption">Indexed Documents</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+with c2:
+    st.markdown(
+        f"""
+        <div class="stat-box">
+            <div class="stat-number">{stats["pages"]}</div>
+            <div class="stat-caption">Total Pages Extracted</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+with c3:
+    st.markdown(
+        f"""
+        <div class="stat-box">
+            <div class="stat-number">{stats["chunks"]}</div>
+            <div class="stat-caption">Vector Knowledge Chunks</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+st.markdown("---")
+
+# ---------------------------------------------------------------------------
+# Step 2: Interactive Chat Interface
+# ---------------------------------------------------------------------------
+st.markdown("#### 2. Ask Questions About Your PDFs")
+
+for msg in st.session_state.messages:
+    with st.chat_message(msg["role"], avatar="🧑‍💻" if msg["role"] == "user" else "✨"):
+        st.markdown(msg["content"])
+        if msg["role"] == "assistant" and msg.get("sources"):
+            with st.expander("🔍 View Referenced PDF Sections"):
+                for src in msg["sources"]:
+                    st.markdown(
+                        f"""
+                        <div class="source-snippet">
+                            <strong>📄 {src.metadata.get('source', 'Document')} · Page {src.metadata.get('page', '?')}</strong><br>
+                            {src.page_content}
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
                     )
 
-                    answer = chain.invoke(prompt)
-                    source_snippets = [
-                        f"*`{d.metadata.get('source', 'PDF')}` — Page {d.metadata.get('page', '?')}*\n\n{d.page_content}"
-                        for d in retrieved_docs
-                    ]
+user_prompt = st.chat_input("Ask anything from your uploaded PDFs...")
 
-                    st.markdown(answer)
-                    if source_snippets:
-                        with st.expander("📚 View Retrieved Context Chunks"):
-                            for idx, src_text in enumerate(source_snippets, start=1):
-                                st.markdown(f"**Chunk {idx}:**\n\n{src_text}")
+if user_prompt:
+    if st.session_state.vectorstore is None:
+        st.warning("Please upload a PDF and click **Process PDFs & Build Vector Index** first.")
+    elif not active_api_key:
+        st.session_state.default_key_failed = True
+        st.error(
+            "API service is currently unavailable. Please enter your own Groq API key in the left sidebar to continue."
+        )
+    else:
+        st.session_state.messages.append({"role": "user", "content": user_prompt})
+        with st.chat_message("user", avatar="🧑‍💻"):
+            st.markdown(user_prompt)
 
+        with st.chat_message("assistant", avatar="✨"):
+            try:
+                with st.spinner("Searching your document & generating answer..."):
+                    retriever = st.session_state.vectorstore.as_retriever(search_kwargs={"k": 4})
+                    answer_text, source_docs = generate_rag_response(
+                        user_prompt, retriever, active_api_key
+                    )
+                    st.session_state.default_key_failed = False
+                    st.markdown(answer_text)
+                    with st.expander("🔍 View Referenced PDF Sections"):
+                        for src in source_docs:
+                            st.markdown(
+                                f"""
+                                <div class="source-snippet">
+                                    <strong>📄 {src.metadata.get('source', 'Document')} · Page {src.metadata.get('page', '?')}</strong><br>
+                                    {src.page_content}
+                                </div>
+                                """,
+                                unsafe_allow_html=True,
+                            )
                     st.session_state.messages.append(
                         {
                             "role": "assistant",
-                            "content": answer,
-                            "sources": source_snippets,
+                            "content": answer_text,
+                            "sources": source_docs,
                         }
                     )
-                except Exception as exc:
-                    fail_msg = (
-                        f"❌ **Error calling Groq (`{active_model}`):** {exc}\n\n"
-                        "Tip: Check that your API key is valid and that the model ID in the sidebar is currently supported by Groq."
-                    )
-                    st.error(fail_msg)
-                    st.session_state.messages.append({"role": "assistant", "content": fail_msg})
+            except Exception as exc:
+                if not user_custom_key:
+                    st.session_state.default_key_failed = True
+                st.error(
+                    "Unable to generate a response with the active API key. "
+                    "If you are using this shared link and the default quota has expired, "
+                    "please paste your own Groq API key in the **API Access** box on the left sidebar and ask again."
+                )
