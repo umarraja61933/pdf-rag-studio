@@ -31,7 +31,7 @@ st.set_page_config(
 )
 
 # ---------------------------------------------------------------------------
-# Deeper Rose-Pink & Warm Off-White / Ivory Palette
+# Rich, Distinct & High-Contrast Palette (Deep Rose, Plum & Crisp Off-White)
 # ---------------------------------------------------------------------------
 st.markdown(
     """
@@ -58,20 +58,21 @@ st.markdown(
             50% { transform: translateY(-2px); }
         }
 
+        /* Distinct warm stone-gray canvas so off-white cards & deep rose stand out */
         .stApp {
-            background: linear-gradient(160deg, #EFEAE6 0%, #ECE5E3 55%, #E8E2E0 100%);
-            color: #231820;
+            background: linear-gradient(160deg, #E2D9D6 0%, #DDD2D0 55%, #D7CCCB 100%);
+            color: #1D1218;
         }
 
-        /* Hero Banner — Deep Rose Pink, Berry Plum & Warm Cream */
+        /* Hero Banner — Rich Deep Rose & Berry Plum */
         .hero-card {
-            background: linear-gradient(125deg, #B81D63 0%, #8F246E 52%, #C93B72 100%);
+            background: linear-gradient(125deg, #A31454 0%, #7A1658 55%, #B81D63 100%);
             background-size: 210% 210%;
             animation: roseFlow 9s ease infinite, fadeSlideUp 0.55s ease-out;
             border-radius: 22px;
             padding: 1.7rem 2.05rem;
-            color: #F4EFEA;
-            box-shadow: 0 12px 28px rgba(143, 36, 110, 0.24);
+            color: #F2ECE7;
+            box-shadow: 0 14px 30px rgba(122, 22, 88, 0.28);
             margin-bottom: 1.35rem;
             position: relative;
             overflow: hidden;
@@ -84,7 +85,7 @@ st.markdown(
             right: -8%;
             width: 240px;
             height: 240px;
-            background: radial-gradient(circle, rgba(244, 239, 234, 0.22) 0%, transparent 72%);
+            background: radial-gradient(circle, rgba(242, 236, 231, 0.2) 0%, transparent 72%);
             border-radius: 50%;
             pointer-events: none;
         }
@@ -94,13 +95,13 @@ st.markdown(
             font-weight: 800;
             margin: 0 0 0.35rem 0;
             letter-spacing: -0.02em;
-            color: #F6F1EC;
+            color: #F5F0EB;
         }
 
         .hero-subtitle {
             font-size: clamp(0.92rem, 1.4vw, 1.04rem);
             margin: 0;
-            color: rgba(246, 241, 236, 0.94);
+            color: rgba(245, 240, 235, 0.95);
             font-weight: 500;
         }
 
@@ -112,39 +113,39 @@ st.markdown(
         }
 
         .hero-pill {
-            background: rgba(246, 241, 236, 0.18);
+            background: rgba(245, 240, 235, 0.16);
             backdrop-filter: blur(8px);
-            border: 1px solid rgba(246, 241, 236, 0.36);
+            border: 1px solid rgba(245, 240, 235, 0.35);
             border-radius: 999px;
             padding: 0.26rem 0.85rem;
             font-size: 0.78rem;
             font-weight: 600;
-            color: #F6F1EC;
+            color: #F5F0EB;
             animation: gentleFloat 4s ease-in-out infinite;
         }
 
-        /* Stat Metric Cards — Warm Off-White / Stone Cream with Deep Rose Accent */
+        /* Stat Metric Cards — Prominent Off-White with Strong Rose Border */
         .stat-box {
-            background: #F4EFEA;
-            border: 1.5px solid #D9C5CE;
+            background: #F2ECE7;
+            border: 2px solid #C69EB0;
             border-radius: 18px;
             padding: 1.05rem 1.2rem;
             text-align: center;
-            box-shadow: 0 6px 18px rgba(143, 36, 110, 0.08);
+            box-shadow: 0 8px 20px rgba(122, 22, 88, 0.1);
             transition: transform 0.24s ease, box-shadow 0.24s ease, border-color 0.24s ease;
             animation: fadeSlideUp 0.5s ease-out;
         }
 
         .stat-box:hover {
             transform: translateY(-4px);
-            border-color: #B81D63;
-            box-shadow: 0 12px 24px rgba(184, 29, 99, 0.18);
+            border-color: #A31454;
+            box-shadow: 0 14px 26px rgba(163, 20, 84, 0.22);
         }
 
         .stat-number {
             font-size: 1.55rem;
             font-weight: 800;
-            background: linear-gradient(90deg, #B81D63, #7D2366);
+            background: linear-gradient(90deg, #9E1250, #6B1450);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             line-height: 1.2;
@@ -152,73 +153,74 @@ st.markdown(
 
         .stat-caption {
             font-size: 0.82rem;
-            font-weight: 600;
-            color: #564650;
+            font-weight: 700;
+            color: #3D2C35;
             margin-top: 0.25rem;
         }
 
-        /* Sidebar Styling */
+        /* Sidebar Styling — Deeper Rose-Taupe Contrast */
         section[data-testid="stSidebar"] {
-            background: linear-gradient(180deg, #EAE2E0 0%, #E4DADB 58%, #DFD5D8 100%);
-            border-right: 1px solid #D4C1C8;
+            background: linear-gradient(180deg, #D9CBC9 0%, #D1C0BF 58%, #C9B6B7 100%);
+            border-right: 2px solid #BD9FA8;
         }
 
         .sidebar-card {
-            background: #F3EEE9;
-            border: 1px solid #D6C3CB;
+            background: #F1EBE6;
+            border: 1.5px solid #C29CA9;
             border-radius: 16px;
             padding: 0.95rem 1rem;
             margin-bottom: 0.85rem;
-            box-shadow: 0 4px 12px rgba(143, 36, 110, 0.06);
+            box-shadow: 0 5px 14px rgba(122, 22, 88, 0.08);
         }
 
         .history-pill {
-            background: #F4EFEA;
-            border-left: 4px solid #B81D63;
-            border-top: 1px solid #D9C7CF;
-            border-right: 1px solid #D9C7CF;
-            border-bottom: 1px solid #D9C7CF;
+            background: #F2ECE7;
+            border-left: 4px solid #A31454;
+            border-top: 1px solid #C8AAB5;
+            border-right: 1px solid #C8AAB5;
+            border-bottom: 1px solid #C8AAB5;
             border-radius: 10px;
             padding: 0.55rem 0.75rem;
             margin-bottom: 0.45rem;
             font-size: 0.82rem;
-            color: #281B23;
+            font-weight: 600;
+            color: #21141C;
             transition: transform 0.2s ease, border-color 0.2s ease;
         }
 
         .history-pill:hover {
             transform: translateX(3px);
-            border-left-color: #7D2366;
+            border-left-color: #6B1450;
         }
 
-        /* Primary Buttons */
+        /* Primary Buttons — Deep Rose & Plum */
         div.stButton > button {
-            background: linear-gradient(90deg, #B81D63 0%, #96206A 55%, #C4346E 100%);
+            background: linear-gradient(90deg, #A31454 0%, #7D1556 55%, #B51B60 100%);
             background-size: 200% 200%;
-            color: #F6F1EC !important;
+            color: #F5F0EB !important;
             font-weight: 700 !important;
             border: none !important;
             border-radius: 12px !important;
             padding: 0.62rem 1.25rem !important;
             transition: transform 0.2s ease, box-shadow 0.24s ease, background-position 0.35s ease !important;
-            box-shadow: 0 6px 16px rgba(184, 29, 99, 0.24) !important;
+            box-shadow: 0 6px 18px rgba(163, 20, 84, 0.28) !important;
         }
 
         div.stButton > button:hover {
             transform: translateY(-2px) !important;
             background-position: 100% 50% !important;
-            box-shadow: 0 10px 22px rgba(184, 29, 99, 0.34) !important;
+            box-shadow: 0 10px 24px rgba(163, 20, 84, 0.38) !important;
         }
 
         /* Source Excerpt Cards */
         .source-snippet {
-            background: linear-gradient(135deg, #F4EFEA 0%, #ECE4E2 100%);
-            border: 1px solid #D8C5CD;
+            background: linear-gradient(135deg, #F2ECE7 0%, #E6DCDA 100%);
+            border: 1.5px solid #C4A3B0;
             border-radius: 12px;
             padding: 0.85rem 1rem;
             margin-bottom: 0.6rem;
             font-size: 0.88rem;
-            color: #281B23;
+            color: #21141C;
         }
 
         @media (max-width: 768px) {
@@ -244,8 +246,6 @@ if "doc_stats" not in st.session_state:
     st.session_state.doc_stats = {"files": 0, "pages": 0, "chunks": 0, "names": []}
 if "messages" not in st.session_state:
     st.session_state.messages = []
-if "default_key_failed" not in st.session_state:
-    st.session_state.default_key_failed = False
 
 
 # ---------------------------------------------------------------------------
@@ -265,7 +265,6 @@ def extract_single_pdf(uploaded_file) -> tuple[list[dict], int, bool]:
     total_pages = 0
     is_encrypted = False
 
-    # 1. pypdf
     try:
         reader = PdfReader(io.BytesIO(file_bytes))
         if reader.is_encrypted:
@@ -286,7 +285,6 @@ def extract_single_pdf(uploaded_file) -> tuple[list[dict], int, bool]:
     except Exception:
         pass
 
-    # 2. pdfplumber fallback
     if not pages_data:
         try:
             import pdfplumber
@@ -303,7 +301,6 @@ def extract_single_pdf(uploaded_file) -> tuple[list[dict], int, bool]:
         except Exception:
             pass
 
-    # 3. OCR fallback for scanned PDFs
     if not pages_data:
         try:
             import pypdfium2 as pdfium
@@ -458,7 +455,7 @@ Answer:"""
 
 
 # ---------------------------------------------------------------------------
-# Sidebar: Optional User API Key Fallback + Past Chat History
+# Sidebar: Clean Optional User API Key Input + Past Chat History
 # ---------------------------------------------------------------------------
 with st.sidebar:
     st.markdown("### ✨ Workspace")
@@ -466,10 +463,6 @@ with st.sidebar:
 
     st.markdown('<div class="sidebar-card">', unsafe_allow_html=True)
     st.markdown("**🔑 API Access (Optional)**")
-    st.caption(
-        "Built-in service runs automatically. If a shared visitor hits a limit "
-        "or you want to use your own key, enter your Groq API key below."
-    )
     user_custom_key = st.text_input(
         "Your Groq API Key",
         type="password",
@@ -478,10 +471,8 @@ with st.sidebar:
         help="Optional personal Groq API key for shared visitors or fallback.",
     ).strip()
 
-    if st.session_state.default_key_failed and not user_custom_key:
-        st.warning("Default key could not complete the request. Paste a valid Groq API key above to continue.")
-    elif user_custom_key:
-        st.success("Personal Groq API key active.")
+    if user_custom_key:
+        st.caption("Personal Groq API key active.")
     st.markdown("</div>", unsafe_allow_html=True)
 
     st.markdown("### 💬 Past Chat History")
@@ -498,7 +489,6 @@ with st.sidebar:
         st.session_state.vectorstore = None
         st.session_state.doc_stats = {"files": 0, "pages": 0, "chunks": 0, "names": []}
         st.session_state.messages = []
-        st.session_state.default_key_failed = False
         st.rerun()
 
 owner_key = get_owner_secret_key()
@@ -633,7 +623,6 @@ if user_prompt:
     if st.session_state.vectorstore is None:
         st.warning("Please upload a PDF and click **Process PDFs & Build Vector Index** first.")
     elif not active_api_key:
-        st.session_state.default_key_failed = True
         st.error(
             "No Groq API key is configured yet. Add `GROQ_API_KEY` in Streamlit Secrets or enter your own key in the left sidebar."
         )
@@ -649,7 +638,6 @@ if user_prompt:
                     answer_text, source_docs = generate_rag_response(
                         user_prompt, retriever, active_api_key
                     )
-                    st.session_state.default_key_failed = False
                     st.markdown(answer_text)
                     with st.expander("🔍 View Referenced PDF Sections"):
                         for src in source_docs:
@@ -670,8 +658,6 @@ if user_prompt:
                         }
                     )
             except Exception as exc:
-                if not user_custom_key:
-                    st.session_state.default_key_failed = True
                 st.error(
                     f"Could not get an answer from Groq ({exc}). "
                     "If the shared key hit a limit or isn't set, paste your own Groq API key in **API Access (Optional)** on the left sidebar and ask again."
