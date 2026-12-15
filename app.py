@@ -1,6 +1,5 @@
 import os
 import io
-import tempfile
 import streamlit as st
 from pypdf import PdfReader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -14,8 +13,10 @@ from langchain_core.runnables import RunnablePassthrough
 # ---------------------------------------------------------------------------
 # Backend Model Configuration (Hidden from UI)
 # ---------------------------------------------------------------------------
-DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile"
-FALLBACK_GROQ_MODEL = "llama-3.1-8b-instant"
+GROQ_MODELS = [
+    "llama-3.3-70b-versatile",
+    "llama-3.1-8b-instant",
+]
 EMBEDDING_MODEL_ID = "sentence-transformers/all-MiniLM-L6-v2"
 
 # ---------------------------------------------------------------------------
@@ -29,7 +30,7 @@ st.set_page_config(
 )
 
 # ---------------------------------------------------------------------------
-# Custom Vibrant, Animated & Responsive CSS
+# Warm Terracotta, Cream & Soft Olive Palette (Living Room Theme)
 # ---------------------------------------------------------------------------
 st.markdown(
     """
@@ -41,42 +42,36 @@ st.markdown(
         }
 
         @keyframes fadeSlideUp {
-            0% { opacity: 0; transform: translateY(16px); }
+            0% { opacity: 0; transform: translateY(14px); }
             100% { opacity: 1; transform: translateY(0); }
         }
 
-        @keyframes gradientFlow {
+        @keyframes warmGlowShift {
             0% { background-position: 0% 50%; }
             50% { background-position: 100% 50%; }
             100% { background-position: 0% 50%; }
         }
 
-        @keyframes shimmerBorder {
-            0% { box-shadow: 0 8px 28px rgba(226, 47, 128, 0.16); }
-            50% { box-shadow: 0 12px 34px rgba(129, 64, 220, 0.24); }
-            100% { box-shadow: 0 8px 28px rgba(226, 47, 128, 0.16); }
-        }
-
-        @keyframes pulseBadge {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.03); }
+        @keyframes floatGentle {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-2px); }
         }
 
         .stApp {
-            background: radial-gradient(circle at 10% 10%, #fff4fa 0%, #f6f0ff 48%, #fffaf2 100%);
-            color: #191524;
+            background: linear-gradient(160deg, #FBF6F1 0%, #F5ECE3 55%, #F2EFE9 100%);
+            color: #2E241E;
         }
 
-        /* Hero Banner */
+        /* Hero Banner — Warm Terracotta, Sand & Olive Accent */
         .hero-card {
-            background: linear-gradient(125deg, #E22F80 0%, #8140DC 52%, #FF9E20 100%);
-            background-size: 220% 220%;
-            animation: gradientFlow 8s ease infinite, fadeSlideUp 0.6s ease-out;
+            background: linear-gradient(125deg, #D98A6C 0%, #C47152 52%, #7D8B68 100%);
+            background-size: 210% 210%;
+            animation: warmGlowShift 10s ease infinite, fadeSlideUp 0.55s ease-out;
             border-radius: 22px;
-            padding: 1.75rem 2.1rem;
-            color: #ffffff;
-            box-shadow: 0 14px 34px rgba(129, 64, 220, 0.24);
-            margin-bottom: 1.4rem;
+            padding: 1.7rem 2.05rem;
+            color: #FFFDF9;
+            box-shadow: 0 12px 28px rgba(138, 86, 60, 0.16);
+            margin-bottom: 1.35rem;
             position: relative;
             overflow: hidden;
         }
@@ -84,27 +79,27 @@ st.markdown(
         .hero-card::after {
             content: "";
             position: absolute;
-            top: -40%;
-            right: -10%;
-            width: 260px;
-            height: 260px;
-            background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, transparent 70%);
+            top: -35%;
+            right: -8%;
+            width: 240px;
+            height: 240px;
+            background: radial-gradient(circle, rgba(255, 250, 242, 0.24) 0%, transparent 72%);
             border-radius: 50%;
             pointer-events: none;
         }
 
         .hero-title {
-            font-size: clamp(1.55rem, 3vw, 2.35rem);
+            font-size: clamp(1.5rem, 3vw, 2.25rem);
             font-weight: 800;
             margin: 0 0 0.35rem 0;
             letter-spacing: -0.02em;
-            color: #ffffff;
+            color: #FFFDF9;
         }
 
         .hero-subtitle {
-            font-size: clamp(0.92rem, 1.4vw, 1.06rem);
+            font-size: clamp(0.92rem, 1.4vw, 1.04rem);
             margin: 0;
-            color: rgba(255, 255, 255, 0.94);
+            color: rgba(255, 253, 249, 0.94);
             font-weight: 500;
         }
 
@@ -116,50 +111,39 @@ st.markdown(
         }
 
         .hero-pill {
-            background: rgba(255, 255, 255, 0.2);
+            background: rgba(255, 253, 249, 0.2);
             backdrop-filter: blur(8px);
-            border: 1px solid rgba(255, 255, 255, 0.36);
+            border: 1px solid rgba(255, 253, 249, 0.38);
             border-radius: 999px;
-            padding: 0.28rem 0.85rem;
+            padding: 0.26rem 0.85rem;
             font-size: 0.78rem;
             font-weight: 600;
-            color: #ffffff;
-            animation: pulseBadge 3.8s ease-in-out infinite;
-        }
-
-        /* Section Cards */
-        .glass-section {
-            background: rgba(255, 255, 255, 0.92);
-            backdrop-filter: blur(10px);
-            border: 1.5px solid #efe3fc;
-            border-radius: 20px;
-            padding: 1.35rem 1.5rem;
-            margin-bottom: 1.2rem;
-            animation: fadeSlideUp 0.55s ease-out, shimmerBorder 6s ease-in-out infinite;
+            color: #FFFDF9;
+            animation: floatGentle 4s ease-in-out infinite;
         }
 
         /* Stat Metric Cards */
         .stat-box {
-            background: #ffffff;
-            border: 1.5px solid #eddff9;
+            background: #FFFDF9;
+            border: 1.5px solid #EADAD0;
             border-radius: 18px;
             padding: 1.05rem 1.2rem;
             text-align: center;
-            box-shadow: 0 6px 20px rgba(129, 64, 220, 0.07);
-            transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+            box-shadow: 0 6px 18px rgba(122, 87, 65, 0.06);
+            transition: transform 0.24s ease, box-shadow 0.24s ease, border-color 0.24s ease;
             animation: fadeSlideUp 0.5s ease-out;
         }
 
         .stat-box:hover {
-            transform: translateY(-5px) scale(1.015);
-            border-color: #E22F80;
-            box-shadow: 0 14px 26px rgba(226, 47, 128, 0.16);
+            transform: translateY(-4px);
+            border-color: #C8795B;
+            box-shadow: 0 12px 24px rgba(196, 113, 82, 0.14);
         }
 
         .stat-number {
             font-size: 1.55rem;
             font-weight: 800;
-            background: linear-gradient(90deg, #E22F80, #8140DC, #FF9E20);
+            background: linear-gradient(90deg, #C47152, #6B7B58);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             line-height: 1.2;
@@ -168,75 +152,74 @@ st.markdown(
         .stat-caption {
             font-size: 0.82rem;
             font-weight: 600;
-            color: #5b516e;
+            color: #6A5B52;
             margin-top: 0.25rem;
         }
 
         /* Sidebar Styling */
         section[data-testid="stSidebar"] {
-            background: linear-gradient(180deg, #fff5fa 0%, #f3ecff 55%, #fff7eb 100%);
-            border-right: 1px solid #ead7fc;
+            background: linear-gradient(180deg, #F8EFE7 0%, #F2E7DC 58%, #ECEAE2 100%);
+            border-right: 1px solid #E5D4C7;
         }
 
         .sidebar-card {
-            background: rgba(255, 255, 255, 0.88);
-            border: 1px solid #e6d4fa;
+            background: rgba(255, 253, 249, 0.86);
+            border: 1px solid #E5D4C7;
             border-radius: 16px;
             padding: 0.95rem 1rem;
             margin-bottom: 0.85rem;
-            box-shadow: 0 4px 14px rgba(129, 64, 220, 0.06);
+            box-shadow: 0 4px 12px rgba(122, 87, 65, 0.05);
         }
 
         .history-pill {
-            background: #ffffff;
-            border-left: 4px solid #8140DC;
-            border-top: 1px solid #eee2fb;
-            border-right: 1px solid #eee2fb;
-            border-bottom: 1px solid #eee2fb;
+            background: #FFFDF9;
+            border-left: 4px solid #7D8B68;
+            border-top: 1px solid #EADAD0;
+            border-right: 1px solid #EADAD0;
+            border-bottom: 1px solid #EADAD0;
             border-radius: 10px;
             padding: 0.55rem 0.75rem;
             margin-bottom: 0.45rem;
             font-size: 0.82rem;
-            color: #2c243b;
+            color: #362B24;
             transition: transform 0.2s ease, border-color 0.2s ease;
         }
 
         .history-pill:hover {
             transform: translateX(3px);
-            border-left-color: #E22F80;
+            border-left-color: #C47152;
         }
 
-        /* Primary Vibrant Buttons */
+        /* Primary Buttons */
         div.stButton > button {
-            background: linear-gradient(90deg, #E22F80, #8140DC, #FF9E20);
+            background: linear-gradient(90deg, #C8795B 0%, #B36447 55%, #6F7E5C 100%);
             background-size: 200% 200%;
-            color: #ffffff !important;
+            color: #FFFDF9 !important;
             font-weight: 700 !important;
             border: none !important;
             border-radius: 12px !important;
             padding: 0.62rem 1.25rem !important;
-            transition: all 0.25s ease !important;
-            box-shadow: 0 6px 18px rgba(129, 64, 220, 0.24) !important;
+            transition: transform 0.2s ease, box-shadow 0.24s ease, background-position 0.35s ease !important;
+            box-shadow: 0 6px 16px rgba(168, 98, 70, 0.2) !important;
         }
 
         div.stButton > button:hover {
-            transform: translateY(-2px) scale(1.015) !important;
+            transform: translateY(-2px) !important;
             background-position: 100% 50% !important;
-            box-shadow: 0 10px 24px rgba(226, 47, 128, 0.34) !important;
+            box-shadow: 0 10px 22px rgba(168, 98, 70, 0.28) !important;
         }
 
-        /* Chunk Source Cards */
+        /* Source Excerpt Cards */
         .source-snippet {
-            background: linear-gradient(135deg, #fff8fc 0%, #f7f2ff 100%);
-            border: 1px solid #e6d4fa;
+            background: linear-gradient(135deg, #FFFDF9 0%, #F7EFE7 100%);
+            border: 1px solid #E5D4C7;
             border-radius: 12px;
             padding: 0.85rem 1rem;
             margin-bottom: 0.6rem;
             font-size: 0.88rem;
-            color: #282038;
+            color: #362B24;
         }
 
-        /* Responsive Tweaks */
         @media (max-width: 768px) {
             .hero-card {
                 padding: 1.25rem 1.2rem;
@@ -273,7 +256,7 @@ def get_embedder():
 
 
 # ---------------------------------------------------------------------------
-# Multi-Method PDF Text Extraction (Handles Standard + Complex PDFs)
+# Multi-Method PDF Text Extraction (Standard, Tables & OCR Fallback)
 # ---------------------------------------------------------------------------
 def extract_single_pdf(uploaded_file) -> tuple[list[dict], int, bool]:
     file_bytes = uploaded_file.getvalue()
@@ -281,7 +264,7 @@ def extract_single_pdf(uploaded_file) -> tuple[list[dict], int, bool]:
     total_pages = 0
     is_encrypted = False
 
-    # Method 1: pypdf extraction
+    # 1. pypdf
     try:
         reader = PdfReader(io.BytesIO(file_bytes))
         if reader.is_encrypted:
@@ -302,7 +285,7 @@ def extract_single_pdf(uploaded_file) -> tuple[list[dict], int, bool]:
     except Exception:
         pass
 
-    # Method 2: pdfplumber fallback if pypdf extracted zero text
+    # 2. pdfplumber fallback
     if not pages_data:
         try:
             import pdfplumber
@@ -319,7 +302,7 @@ def extract_single_pdf(uploaded_file) -> tuple[list[dict], int, bool]:
         except Exception:
             pass
 
-    # Method 3: OCR fallback for scanned / image-only PDFs (if pytesseract + pypdfium2 exist)
+    # 3. OCR fallback for scanned PDFs
     if not pages_data:
         try:
             import pypdfium2 as pdfium
@@ -391,15 +374,38 @@ def build_faiss_from_pdfs(uploaded_files, chunk_size: int = 900, chunk_overlap: 
 
 
 # ---------------------------------------------------------------------------
-# Internal API Key Resolver (Never Displays Owner's Secret Key)
+# API Key Helper (Supports Streamlit Secrets, Env Vars, or Nested Dicts)
 # ---------------------------------------------------------------------------
+def _extract_key_from_mapping(mapping) -> str:
+    if not mapping:
+        return ""
+    for k in ("GROQ_API_KEY", "groq_api_key", "GROQ_KEY", "groq_key"):
+        val = mapping.get(k)
+        if isinstance(val, str) and val.strip():
+            return val.strip()
+    # Check nested sections if secrets are grouped (e.g. [groq] api_key = "...")
+    for _, v in mapping.items():
+        if hasattr(v, "get"):
+            for inner_k in ("GROQ_API_KEY", "groq_api_key", "api_key", "key"):
+                inner_val = v.get(inner_k)
+                if isinstance(inner_val, str) and inner_val.strip():
+                    return inner_val.strip()
+    return ""
+
+
 def get_owner_secret_key() -> str:
     try:
-        if "GROQ_API_KEY" in st.secrets and st.secrets["GROQ_API_KEY"]:
-            return str(st.secrets["GROQ_API_KEY"]).strip()
+        secret_key = _extract_key_from_mapping(st.secrets)
+        if secret_key:
+            return secret_key
     except Exception:
         pass
-    return os.environ.get("GROQ_API_KEY", "").strip()
+
+    for env_k in ("GROQ_API_KEY", "groq_api_key"):
+        env_val = os.environ.get(env_k, "").strip()
+        if env_val:
+            return env_val
+    return ""
 
 
 def generate_rag_response(question: str, retriever, api_key: str) -> tuple[str, list]:
@@ -424,9 +430,15 @@ Question:
 Answer:"""
     )
 
-    for model_id in (DEFAULT_GROQ_MODEL, FALLBACK_GROQ_MODEL):
+    last_error = None
+    for model_id in GROQ_MODELS:
         try:
-            llm = ChatGroq(api_key=api_key, model=model_id, temperature=0.2)
+            llm = ChatGroq(
+                api_key=api_key,
+                model=model_id,
+                temperature=0.2,
+                max_retries=1,
+            )
             chain = (
                 {"context": lambda _: context_text, "question": RunnablePassthrough()}
                 | prompt
@@ -434,48 +446,49 @@ Answer:"""
                 | StrOutputParser()
             )
             answer = chain.invoke(question)
-            return answer, retrieved_docs
+            if answer and answer.strip():
+                return answer.strip(), retrieved_docs
         except Exception as err:
             last_error = err
-            if "model" not in str(err).lower() and model_id == DEFAULT_GROQ_MODEL:
-                # If it's an auth/rate-limit error, don't mask it with model fallback
+            err_msg = str(err).lower()
+            # If authentication or quota issue occurs, stop retrying models
+            if any(token in err_msg for token in ("401", "invalid api key", "unauthorized", "429", "rate limit", "quota")):
                 raise err
-    raise last_error
+
+    raise last_error if last_error else RuntimeError("Failed to generate response.")
 
 
 # ---------------------------------------------------------------------------
-# Clean Sidebar (No Model Names, No Exposed Keys)
+# Sidebar: Optional User API Key Fallback + Past Chat History
 # ---------------------------------------------------------------------------
 with st.sidebar:
     st.markdown("### ✨ Workspace")
     st.caption("Seamless PDF Q&A experience")
 
-    # Optional User API Key Fallback (only for shared users if default quota runs out)
     st.markdown('<div class="sidebar-card">', unsafe_allow_html=True)
     st.markdown("**🔑 API Access (Optional)**")
     st.caption(
-        "Built-in service is active automatically. If the shared limit is reached, "
-        "paste your own Groq API key below to continue uninterrupted."
+        "Built-in service runs automatically. If a shared visitor hits a limit "
+        "or you want to use your own key, enter your Groq API key below."
     )
     user_custom_key = st.text_input(
         "Your Groq API Key",
         type="password",
         placeholder="gsk_...",
         label_visibility="collapsed",
-        help="Optional: Enter your personal Groq API key only if the default service is unavailable.",
+        help="Optional personal Groq API key for shared visitors or fallback.",
     ).strip()
 
     if st.session_state.default_key_failed and not user_custom_key:
-        st.warning("Default API limit reached. Please enter your own Groq API key above to continue.")
+        st.warning("Default key could not complete the request. Paste a valid Groq API key above to continue.")
     elif user_custom_key:
-        st.success("Using your personal API key.")
+        st.success("Personal Groq API key active.")
     st.markdown("</div>", unsafe_allow_html=True)
 
-    # Past Chat History Panel
     st.markdown("### 💬 Past Chat History")
     user_questions = [m["content"] for m in st.session_state.messages if m["role"] == "user"]
     if user_questions:
-        for idx, q_text in enumerate(reversed(user_questions[-10:]), start=1):
+        for q_text in reversed(user_questions[-10:]):
             short_q = q_text if len(q_text) <= 58 else q_text[:55] + "..."
             st.markdown(f'<div class="history-pill">🗨️ {short_q}</div>', unsafe_allow_html=True)
     else:
@@ -489,7 +502,6 @@ with st.sidebar:
         st.session_state.default_key_failed = False
         st.rerun()
 
-# Determine active API key silently
 owner_key = get_owner_secret_key()
 active_api_key = user_custom_key if user_custom_key else owner_key
 
@@ -538,7 +550,7 @@ if uploaded_files:
             if vs is None:
                 st.error(
                     "No readable text could be extracted from the uploaded PDF(s). "
-                    "If this is a scanned image PDF (e.g., mobile camera scan), please convert it using OCR or upload a selectable-text PDF."
+                    "Please try a text-based or clear scanned PDF."
                 )
             else:
                 st.session_state.vectorstore = vs
@@ -550,7 +562,7 @@ if uploaded_files:
                 }
                 if empty_list:
                     st.warning(
-                        f"Indexed readable files, but skipped image-only PDF(s): **{', '.join(empty_list)}**."
+                        f"Indexed readable files, but skipped unreadable PDF(s): **{', '.join(empty_list)}**."
                     )
                 else:
                     st.success(
@@ -624,7 +636,7 @@ if user_prompt:
     elif not active_api_key:
         st.session_state.default_key_failed = True
         st.error(
-            "API service is currently unavailable. Please enter your own Groq API key in the left sidebar to continue."
+            "No Groq API key is configured yet. Add `GROQ_API_KEY` in Streamlit Secrets or enter your own key in the left sidebar."
         )
     else:
         st.session_state.messages.append({"role": "user", "content": user_prompt})
@@ -662,7 +674,6 @@ if user_prompt:
                 if not user_custom_key:
                     st.session_state.default_key_failed = True
                 st.error(
-                    "Unable to generate a response with the active API key. "
-                    "If you are using this shared link and the default quota has expired, "
-                    "please paste your own Groq API key in the **API Access** box on the left sidebar and ask again."
+                    f"Could not get an answer from Groq ({exc}). "
+                    "If the shared key hit a limit or isn't set, paste your own Groq API key in **API Access (Optional)** on the left sidebar and ask again."
                 )
